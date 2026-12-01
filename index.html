@@ -94,10 +94,10 @@
           <i data-lucide="refresh-cw" class="w-3 h-3"></i>
           Reload from Repo (data.json)
         </button>
-        <!--<button id="restore-sample-btn" class="w-full py-1.5 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-slate-500 hover:text-teal-600 dark:text-slate-400 dark:hover:text-teal-400">
+        <!-- <button id="restore-sample-btn" class="w-full py-1.5 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-slate-500 hover:text-teal-600 dark:text-slate-400 dark:hover:text-teal-400">
           <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
           Load 100% Completed Sample Project
-        </button>-->
+        </button> -->
       </div>
     </aside>
 
@@ -314,20 +314,12 @@
       }
     }
 
-    async function loadInitialState() {
+    function loadLocalOrSampleState() {
       try {
         const savedTheme = localStorage.getItem(THEME_KEY);
         state.isDark = savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
       } catch (e) {}
 
-      // 1. Primary source when hosted on GitHub Pages: ./data.json
-      const repoProjects = await fetchRepoDataJson();
-      if (repoProjects && applyLoadedProjects(repoProjects)) {
-        saveProjects();
-        return;
-      }
-
-      // 2. Fallback: Browser localStorage
       try {
         const savedProjects = localStorage.getItem(STORAGE_KEY);
         if (savedProjects) {
@@ -336,9 +328,20 @@
         }
       } catch (e) {}
 
-      // 3. Final fallback: Sample project
       state.projects = [JSON.parse(JSON.stringify(SAMPLE_PROJECT))];
       state.selectedProjectId = SAMPLE_PROJECT.id;
+    }
+
+    async function syncFromRepoDataJson(showFeedback = false) {
+      const repoProjects = await fetchRepoDataJson();
+      if (repoProjects && applyLoadedProjects(repoProjects)) {
+        saveProjects();
+        renderAll();
+        if (showFeedback) showToast('Loaded latest data.json from repository');
+        return true;
+      }
+      if (showFeedback) showToast('No data.json found in repository yet');
+      return false;
     }
 
     function saveProjects() {
@@ -1151,15 +1154,8 @@
       };
       r.readAsText(file);
     });
-    document.getElementById('reload-repo-btn').addEventListener('click', async () => {
-      const repoProjects = await fetchRepoDataJson();
-      if (repoProjects && applyLoadedProjects(repoProjects)) {
-        saveProjects();
-        renderAll();
-        showToast('Reloaded latest data.json from repository');
-      } else {
-        showToast('No data.json found in repository yet');
-      }
+    document.getElementById('reload-repo-btn').addEventListener('click', () => {
+      syncFromRepoDataJson(true);
     });
     document.getElementById('restore-sample-btn').addEventListener('click', () => {
       const idx = state.projects.findIndex(p => p.id === SAMPLE_PROJECT.id);
@@ -1189,11 +1185,18 @@
       }
     });
 
-    // Initialize App
-    window.onload = async () => {
-      await loadInitialState();
+    // Initialize App: Render immediately from local/sample, then automatically load ./data.json
+    function startApp() {
+      loadLocalOrSampleState();
       renderAll();
-    };
+      syncFromRepoDataJson(false);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startApp);
+    } else {
+      startApp();
+    }
   </script>
 </body>
 </html>
