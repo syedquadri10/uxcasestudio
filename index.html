@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UX Case Studio — UI/UX Lifecycle Tracker & 1-Click Case Study Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .dark ::-webkit-scrollbar { width: 8px; height: 8px; }
+    .dark ::-webkit-scrollbar-track { background: #0B1120; }
+    .dark ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#0B1120] dark:text-[#F8FAFC] transition-colors duration-200">
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium bg-slate-900 text-white border-slate-700 dark:bg-[#1E293B] dark:border-[#334155]">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-teal-400 shrink-0"></i>
+    <span id="toast-text"></span>
+  </div>
+
+  <div class="flex flex-col lg:flex-row min-h-screen">
+    <!-- LEFT SIDEBAR -->
+    <aside class="w-full lg:w-80 shrink-0 border-b lg:border-b-0 lg:border-r flex flex-col justify-between bg-white border-slate-200/80 dark:bg-[#111827] dark:border-[#1E293B]">
+      <div>
+        <!-- Brand Header -->
+        <div class="p-5 border-b flex items-center justify-between border-slate-200/80 dark:border-[#1E293B]">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-teal-500/20">
+              <i data-lucide="layers" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h1 class="font-bold text-base tracking-tight leading-tight text-slate-900 dark:text-[#F8FAFC]">UX Case Studio</h1>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Standalone Portable App</p>
+            </div>
+          </div>
+
+          <button id="theme-toggle-btn" title="Toggle Dark/Light Theme" class="p-2 rounded-lg border transition-colors cursor-pointer bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200 dark:bg-[#1E293B] dark:border-[#334155] dark:text-amber-300 dark:hover:bg-[#334155]">
+            <i id="theme-icon" data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- New Project CTA -->
+        <div class="p-4">
+          <button id="open-new-project-btn" class="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm shadow-teal-600/20 transition-all cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            New UI/UX Project
+          </button>
+        </div>
+
+        <!-- Project List -->
+        <div class="px-3 pb-4">
+          <div class="px-2 pb-2 flex items-center justify-between">
+            <span id="project-count-label" class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Your Projects (1)</span>
+          </div>
+          <div id="project-list" class="space-y-1.5 max-h-[48vh] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Backup / Restore / Reset -->
+      <div class="p-4 border-t space-y-2 border-slate-200/80 bg-slate-50/70 dark:border-[#1E293B] dark:bg-[#0B1120]/60">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="export-json-btn" class="py-2 px-3 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-white border-slate-200 text-slate-700 hover:bg-slate-100 dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#CBD5E1] dark:hover:bg-[#334155]">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            Backup JSON
+          </button>
+          <button id="import-json-btn" class="py-2 px-3 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-white border-slate-200 text-slate-700 hover:bg-slate-100 dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#CBD5E1] dark:hover:bg-[#334155]">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            Restore
+          </button>
+          <input id="import-json-input" type="file" accept=".json" class="hidden" />
+        </div>
+        <button id="restore-sample-btn" class="w-full py-1.5 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-slate-500 hover:text-teal-600 dark:text-slate-400 dark:hover:text-teal-400">
+          <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+          Load 100% Completed Sample Project
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+    <main id="main-workspace" class="flex-1 flex flex-col min-w-0"></main>
+  </div>
+
+  <!-- MODAL CONTAINER -->
+  <div id="modal-root" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"></div>
+
+  <script>
+    /**
+     * =========================================================================
+     * COMPLETE 6-PHASE / 24-STEP UI/UX LIFECYCLE FRAMEWORK
+     * =========================================================================
+     */
+    const UX_FRAMEWORK_PHASES = [
+      {
+        id: 'phase-1',
+        number: '01',
+        title: 'Discovery & Strategy',
+        subtitle: 'Align business objectives, scope, and success metrics before designing.',
+        caseStudySection: '01. Context & Problem Framing',
+        steps: [
+          { id: 'step-1-1', title: 'Stakeholder Kickoff & Business Goals', deliverable: 'Project Brief, Objectives & Constraints Matrix', guidance: 'Define why this project exists now, target KPIs, technical constraints, and timeline boundaries.' },
+          { id: 'step-1-2', title: 'Problem Statement & Hypothesis', deliverable: 'HMW (How Might We) Statements & Core UX Hypothesis', guidance: 'Frame the user problem clearly without jumping straight to UI solutions.' },
+          { id: 'step-1-3', title: 'Competitive & Heuristic Audit', deliverable: '3–5 Competitor Benchmark Matrix & Heuristic Findings', guidance: 'Analyze direct/indirect competitors to spot UX patterns, gaps, and differentiation opportunities.' },
+          { id: 'step-1-4', title: 'Success Metrics & UX KPIs', deliverable: 'HEART / AARRR Metrics Plan', guidance: 'Establish measurable outcomes (task success rate, conversion, time-on-task, SUS score).' }
+        ]
+      },
+      {
+        id: 'phase-2',
+        number: '02',
+        title: 'User Research & Synthesis',
+        subtitle: 'Replace assumptions with real user evidence, pain points, and mental models.',
+        caseStudySection: '02. Research & Key Insights',
+        steps: [
+          { id: 'step-2-1', title: 'Research Plan & Screener', deliverable: 'Interview Script, Survey Questions & Participant Criteria', guidance: 'Identify target user segments and prepare unbiased, open-ended questions.' },
+          { id: 'step-2-2', title: 'User Interviews & Contextual Inquiry', deliverable: 'Session Notes, Recordings & Verbatim Quotes', guidance: 'Conduct 5–8 generative interviews or observe users in their real workflow.' },
+          { id: 'step-2-3', title: 'Affinity Mapping & Insight Synthesis', deliverable: 'Clustered Themes & Top 3–5 Actionable Insights', guidance: 'Synthesize raw observations into clear behavioral patterns that directly drive design decisions.' },
+          { id: 'step-2-4', title: 'Personas & Current-State Journey Map', deliverable: 'Behavioral Personas & End-to-End Pain Point Map', guidance: 'Highlight emotional lows, drop-off triggers, and high-leverage opportunities.' }
+        ]
+      },
+      {
+        id: 'phase-3',
+        number: '03',
+        title: 'Information Architecture & Flows',
+        subtitle: 'Structure content, navigation, and end-to-end task journeys logically.',
+        caseStudySection: '03. Information Architecture & User Flows',
+        steps: [
+          { id: 'step-3-1', title: 'Content Inventory & Card Sorting', deliverable: 'Categorized Content Model & Mental Model Clusters', guidance: 'Validate how users group features and terminology before locking navigation.' },
+          { id: 'step-3-2', title: 'Sitemap & Navigation Architecture', deliverable: 'Hierarchical Sitemap & Role-Based Access Map', guidance: 'Define primary/secondary navigation, deep links, and page hierarchy.' },
+          { id: 'step-3-3', title: 'End-to-End User Flows & Edge Cases', deliverable: 'Task Flow Diagrams (Happy Path, Empty, Error & Loading States)', guidance: 'Map every decision point, validation failure, and recovery state.' },
+          { id: 'step-3-4', title: 'Feature Prioritization (MVP vs. V2)', deliverable: 'MoSCoW / Impact-Effort Matrix', guidance: 'Focus design energy on the highest-impact user journeys first.' }
+        ]
+      },
+      {
+        id: 'phase-4',
+        number: '04',
+        title: 'Wireframing & Rapid Prototyping',
+        subtitle: 'Explore layout concepts quickly and validate structure before visual polish.',
+        caseStudySection: '04. Exploration & Wireframing',
+        steps: [
+          { id: 'step-4-1', title: 'Low-Fidelity Sketches & Crazy 8s', deliverable: 'Concept Sketches & Layout Variations', guidance: 'Explore multiple structural directions rapidly without getting stuck on colors or fonts.' },
+          { id: 'step-4-2', title: 'Mid-Fidelity Interactive Wireframes', deliverable: 'Clickable Grayscale Wireframes in Figma', guidance: 'Establish clear visual hierarchy, content density, and responsive breakpoints.' },
+          { id: 'step-4-3', title: 'Early Concept / Guerrilla Testing', deliverable: 'Quick Feedback Summary & Structural Revisions', guidance: 'Validate navigation and layout comprehension early when changes are inexpensive.' },
+          { id: 'step-4-4', title: 'UX Microcopy & Content Design', deliverable: 'Action Labels, Helper Text, Empty States & Error Messages', guidance: 'Ensure clear, human-centered copy guides users effortlessly through complex steps.' }
+        ]
+      },
+      {
+        id: 'phase-5',
+        number: '05',
+        title: 'Visual UI & Design System',
+        subtitle: 'Craft an accessible, cohesive, scalable visual language and component library.',
+        caseStudySection: '05. Visual Design & System Architecture',
+        steps: [
+          { id: 'step-5-1', title: 'Moodboard & Visual Direction', deliverable: '2–3 Visual Explorations & Brand Alignment', guidance: 'Define tone, elevation, spacing rhythm, and emotional resonance.' },
+          { id: 'step-5-2', title: 'Design Tokens & Component Library', deliverable: 'Color, Typography, Spacing Tokens & Reusable Variants', guidance: 'Build Auto-Layout components with hover, focus, disabled, and error states.' },
+          { id: 'step-5-3', title: 'High-Fidelity Responsive Screens', deliverable: 'Complete Desktop, Tablet & Mobile Screen Specs', guidance: 'Apply the design system across every core flow and edge case.' },
+          { id: 'step-5-4', title: 'WCAG Accessibility & Contrast Audit', deliverable: 'WCAG 2.1 AA Compliance Checklist (Contrast, Focus Order, Touch Targets)', guidance: 'Verify 4.5:1 text contrast, keyboard navigation, and screen-reader semantics.' }
+        ]
+      },
+      {
+        id: 'phase-6',
+        number: '06',
+        title: 'Usability Testing, Handoff & Impact',
+        subtitle: 'Validate with real users, partner with engineers, and measure post-launch outcomes.',
+        caseStudySection: '06. Validation, Handoff & Measurable Outcomes',
+        steps: [
+          { id: 'step-6-1', title: 'Moderated / Unmoderated Usability Testing', deliverable: 'Test Script, Task Completion Rates & Friction Log', guidance: 'Test high-fidelity prototypes with 5–8 target users on core tasks.' },
+          { id: 'step-6-2', title: 'Design Iteration & Polish', deliverable: 'Before/After Iteration Comparison & Resolved Issues', guidance: 'Document concrete UI improvements driven directly by usability test findings.' },
+          { id: 'step-6-3', title: 'Developer Handoff & QA Review', deliverable: 'Annotated Figma Dev Mode Specs, Redlines & UI QA Sign-off', guidance: 'Collaborate closely with engineers during implementation to protect design fidelity.' },
+          { id: 'step-6-4', title: 'Post-Launch Metrics & Retrospective', deliverable: 'Outcome Metrics, Business Impact & Lessons Learned', guidance: 'Capture real-world impact numbers to anchor your portfolio case study.' }
+        ]
+      }
+    ];
+
+    const STATUS_OPTIONS = [
+      { value: 'not_started', label: 'Not Started', badgeClass: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800/90 dark:text-slate-300 dark:border-slate-700' },
+      { value: 'in_progress', label: 'In Progress', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800/80' },
+      { value: 'in_review', label: 'In Review', badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/70 dark:text-indigo-300 dark:border-indigo-800/80' },
+      { value: 'completed', label: 'Completed', badgeClass: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800/80' },
+      { value: 'skipped', label: 'Skipped', badgeClass: 'bg-zinc-100 text-zinc-500 border-zinc-200 dark:bg-zinc-900 dark:text-zinc-400 dark:border-zinc-800' }
+    ];
+
+    const PROJECT_TEMPLATES = [
+      { id: 'full-product', name: 'Full 0→1 Product (All 24 Steps)', description: 'Complete end-to-end discovery, research, IA, wireframes, design system, and launch validation.', defaultTimeline: '12 Weeks', defaultPlatform: 'Web & Mobile (iOS / Android)', skippedSteps: [] },
+      { id: 'saas-redesign', name: 'SaaS Workflow Redesign', description: 'Focused on heuristic audit, usability bottlenecks, streamlined user flows, and UI modernization.', defaultTimeline: '8 Weeks', defaultPlatform: 'Web Application (Desktop & Tablet)', skippedSteps: ['step-3-1', 'step-5-1'] },
+      { id: 'design-system', name: 'Design System & Accessibility Overhaul', description: 'Audits UI inconsistencies, builds tokenized Figma components, and enforces WCAG AA compliance.', defaultTimeline: '6 Weeks', defaultPlatform: 'Multi-Platform Design System', skippedSteps: ['step-2-2', 'step-2-4', 'step-3-1', 'step-3-2', 'step-4-1'] },
+      { id: 'quick-sprint', name: 'Quick Usability & Conversion Sprint', description: 'Rapid 2-week validation sprint to diagnose drop-offs, prototype fixes, and test with users.', defaultTimeline: '2 Weeks', defaultPlatform: 'Responsive Web', skippedSteps: ['step-1-3', 'step-2-1', 'step-2-4', 'step-3-1', 'step-3-2', 'step-4-1', 'step-5-1', 'step-5-2'] }
+    ];
+
+    function buildSampleSvgGraphic(title, subtitle, accent = '#0d9488', variant = 'cover') {
+      const svg =
+        variant === 'before'
+          ? `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480"><rect width="960" height="480" fill="#1e293b"/><rect x="36" y="32" width="888" height="44" rx="8" fill="#334155"/><text x="56" y="60" fill="#f87171" font-family="sans-serif" font-size="16" font-weight="bold">LEGACY UI: 4 Fragmented Tabs &amp; Manual Standard Lookups</text><rect x="36" y="96" width="210" height="348" rx="8" fill="#0f172a" stroke="#475569"/><rect x="262" y="96" width="210" height="348" rx="8" fill="#0f172a" stroke="#475569"/><rect x="488" y="96" width="210" height="348" rx="8" fill="#0f172a" stroke="#475569"/><rect x="714" y="96" width="210" height="348" rx="8" fill="#0f172a" stroke="#475569"/><text x="64" y="140" fill="#94a3b8" font-family="sans-serif" font-size="14" font-weight="bold">1. Slides App</text><text x="290" y="140" fill="#94a3b8" font-family="sans-serif" font-size="14" font-weight="bold">2. Quiz Form</text><text x="516" y="140" fill="#94a3b8" font-family="sans-serif" font-size="14" font-weight="bold">3. PDF Standards</text><text x="742" y="140" fill="#94a3b8" font-family="sans-serif" font-size="14" font-weight="bold">4. Gradebook</text><text x="480" y="280" text-anchor="middle" fill="#fca5a5" font-family="sans-serif" font-size="22" font-weight="bold">4.5 hrs/week avg prep • 38% onboarding drop-off</text></svg>`
+          : variant === 'after'
+          ? `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480"><rect width="960" height="480" fill="#0f172a"/><rect x="36" y="32" width="888" height="44" rx="8" fill="#134e4a"/><text x="56" y="60" fill="#5eead4" font-family="sans-serif" font-size="16" font-weight="bold">LUMINA STUDIO 2.0: Unified 3-Pane Lesson Builder</text><rect x="36" y="96" width="200" height="348" rx="10" fill="#1e293b" stroke="#0d9488"/><rect x="252" y="96" width="444" height="348" rx="10" fill="#1e293b" stroke="#14b8a6" stroke-width="2"/><rect x="712" y="96" width="212" height="348" rx="10" fill="#1e293b" stroke="#6366f1"/><text x="60" y="136" fill="#99f6e4" font-family="sans-serif" font-size="14" font-weight="bold">Lesson Outline Rail</text><text x="280" y="136" fill="#ffffff" font-family="sans-serif" font-size="16" font-weight="bold">Modular Block Canvas (/quiz, /rubric)</text><text x="734" y="136" fill="#a5b4fc" font-family="sans-serif" font-size="14" font-weight="bold">AI Standards Inspector</text><rect x="280" y="165" width="388" height="72" rx="8" fill="#0f766e"/><text x="300" y="206" fill="#ffffff" font-family="sans-serif" font-size="15" font-weight="bold">2.1 hrs/week prep (-52%) • 86 SUS Usability Score</text></svg>`
+          : `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="55%" stop-color="#1e1b4b"/><stop offset="100%" stop-color="${accent}"/></linearGradient></defs><rect width="960" height="440" fill="url(#g)"/><rect x="48" y="48" width="864" height="344" rx="18" fill="rgba(15,23,42,0.72)" stroke="rgba(255,255,255,0.18)"/><text x="84" y="120" fill="#5eead4" font-family="sans-serif" font-size="15" font-weight="bold" letter-spacing="2">LUMINA EDTECH • UI/UX CASE STUDY ARTIFACT</text><text x="84" y="178" fill="#ffffff" font-family="sans-serif" font-size="30" font-weight="bold">${title}</text><text x="84" y="224" fill="#cbd5e1" font-family="sans-serif" font-size="18">${subtitle}</text><rect x="84" y="275" width="230" height="72" rx="12" fill="rgba(13,148,136,0.28)" stroke="#14b8a6"/><text x="104" y="308" fill="#5eead4" font-family="sans-serif" font-size="22" font-weight="bold">-52% Prep Time</text><text x="104" y="330" fill="#e2e8f0" font-family="sans-serif" font-size="12">4.5 hrs → 2.1 hrs / week</text><rect x="336" y="275" width="230" height="72" rx="12" fill="rgba(99,102,241,0.28)" stroke="#818cf8"/><text x="356" y="308" fill="#a5b4fc" font-family="sans-serif" font-size="22" font-weight="bold">+64% Activation</text><text x="356" y="330" fill="#e2e8f0" font-family="sans-serif" font-size="12">30-Day Teacher Retention</text><rect x="588" y="275" width="230" height="72" rx="12" fill="rgba(16,185,129,0.25)" stroke="#34d399"/><text x="608" y="308" fill="#6ee7b7" font-family="sans-serif" font-size="22" font-weight="bold">86 SUS Score</text><text x="608" y="330" fill="#e2e8f0" font-family="sans-serif" font-size="12">96% Task Success Rate</text></svg>`;
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }
+
+    const SAMPLE_PROJECT = {
+      id: 'proj-sample-lumina',
+      version: 2,
+      title: 'Lumina EdTech: Unified Lesson Builder & LCMS Redesign',
+      client: 'Lumina Learning Inc.',
+      role: 'Lead Product Designer (UI/UX)',
+      timeline: '10 Weeks • Q1–Q2',
+      platform: 'Web Application (Desktop & Tablet)',
+      problemStatement: 'K–12 educators spent an average of 4.5 hours per week stitching together lesson slides, quizzes, and curriculum standards across 4 disconnected legacy tools, resulting in a 38% onboarding drop-off and frequent formatting errors.',
+      headlineImpact: 'Cut weekly lesson creation time by 52% (from 4.5 hrs to 2.1 hrs), lifted 30-day teacher activation from 41% to 67%, and achieved an 86 SUS usability score.',
+      keyKpis: '-52% Prep Time, +64% Activation, 86 SUS Score, 100% WCAG AA',
+      coverImageUrl: buildSampleSvgGraphic('Unified Lesson Studio & LCMS Redesign', '3-Pane Modular Block Editor • Real-Time Curriculum Standards Alignment', '#0d9488', 'cover'),
+      beforeImageUrl: buildSampleSvgGraphic('', '', '#ef4444', 'before'),
+      afterImageUrl: buildSampleSvgGraphic('', '', '#0d9488', 'after'),
+      phaseMeta: {
+        'phase-1': { dueDate: '2026-01-24', signedOff: true },
+        'phase-2': { dueDate: '2026-02-07', signedOff: true },
+        'phase-3': { dueDate: '2026-02-18', signedOff: true },
+        'phase-4': { dueDate: '2026-02-28', signedOff: true },
+        'phase-5': { dueDate: '2026-03-10', signedOff: true },
+        'phase-6': { dueDate: '2026-03-20', signedOff: true }
+      },
+      steps: {
+        'step-1-1': { status: 'completed', notes: 'Aligned with VP of Product, Curriculum Lead, and Engineering Manager on consolidating Lesson Planner, Quiz Maker, and Standards Tagging into a single workspace.', metrics: 'North Star: Reduce lesson setup time by 40% & boost 30-day retention by 20%.', artifactUrl: 'https://figma.com/file/lumina-kickoff-brief', imageUrl: '', imageCaption: '' },
+        'step-1-2': { status: 'completed', notes: 'How Might We enable educators to assemble, differentiate, and standards-align an interactive lesson in one continuous flow without switching between 4 browser tabs?', metrics: 'Validated across 3 core teacher archetypes.', artifactUrl: 'https://figma.com/file/lumina-hmw-hypothesis', imageUrl: '', imageCaption: '' },
+        'step-1-3': { status: 'completed', notes: 'Audited Nearpod, Notion, Canvas LMS, and Pear Deck. Discovered competitors either excelled at modular block editing OR curriculum alignment, never both.', metrics: '4 platforms benchmarked across 14 heuristic criteria.', artifactUrl: 'https://figma.com/file/lumina-competitive-audit', imageUrl: '', imageCaption: '' },
+        'step-1-4': { status: 'completed', notes: 'Defined HEART framework metrics: Happiness (SUS >= 80), Engagement (3+ lessons published/week), Adoption (30-day activation >= 60%), and Task Success (< 25 mins/lesson).', metrics: 'Baseline telemetry captured from 14,200 active teacher accounts.', artifactUrl: 'https://figma.com/file/lumina-heart-kpis', imageUrl: '', imageCaption: '' },
+        'step-2-1': { status: 'completed', notes: 'Created a 12-question screener and 45-minute contextual inquiry protocol targeting public and charter K–12 teachers.', metrics: '48 screener responses collected; 9 diverse educators selected.', artifactUrl: 'https://figma.com/file/lumina-research-plan', imageUrl: '', imageCaption: '' },
+        'step-2-2': { status: 'completed', notes: 'Conducted 9 contextual inquiry sessions with middle- and high-school teachers while they prepped Monday lessons. Observed heavy copy-pasting and manual PDF lookups.', metrics: '9 teachers interviewed (45 mins each); 112 pain-point observations logged.', artifactUrl: 'https://figma.com/file/lumina-interview-notes', imageUrl: '', imageCaption: '' },
+        'step-2-3': { status: 'completed', notes: 'Synthesized 3 core insights: (1) Teachers think in "lesson blocks"; (2) Standards tagging feels punitive when done at the end; (3) Differentiation for IEP/ELL students is recreated from scratch.', metrics: '3 primary design pillars established from 112 affinity notes.', artifactUrl: 'https://figma.com/file/lumina-affinity-synthesis', imageUrl: '', imageCaption: '' },
+        'step-2-4': { status: 'completed', notes: 'Built 2 behavioral personas and mapped the 7-stage Sunday-night prep journey highlighting peak frustration during quiz & standard linking.', metrics: '4 high-leverage friction drops identified for MVP intervention.', artifactUrl: 'https://figma.com/file/lumina-personas-journey', imageUrl: '', imageCaption: '' },
+        'step-3-1': { status: 'completed', notes: 'Ran open card sorting with 14 educators across 36 content cards. Confirmed teachers group "Rubrics, Exit Tickets, and Standards" together under Assessment.', metrics: '82% agreement score on consolidated 4-category mental model.', artifactUrl: 'https://figma.com/file/lumina-card-sorting', imageUrl: '', imageCaption: '' },
+        'step-3-2': { status: 'completed', notes: 'Replaced the 6-tab top navigation with a 3-pane Studio Architecture: Left Outline Rail, Center Block Canvas, and Right Smart Inspector.', metrics: 'Reduced top-level navigation depth from 4 levels to 2.', artifactUrl: 'https://figma.com/file/lumina-ia-sitemap', imageUrl: buildSampleSvgGraphic('3-Pane Studio Information Architecture', 'Left Outline Rail • Center Modular Block Canvas • Right Smart Standards Inspector', '#4f46e5', 'cover'), imageCaption: 'Consolidated 3-Pane Lesson Studio Sitemap' },
+        'step-3-3': { status: 'completed', notes: 'Mapped end-to-end flows including autosave conflict recovery, offline classroom banner states, and bulk standard tagging.', metrics: '18 user flows & edge-case states documented.', artifactUrl: 'https://figma.com/file/lumina-user-flows', imageUrl: '', imageCaption: '' },
+        'step-3-4': { status: 'completed', notes: 'Facilitated MoSCoW prioritization workshop: scoped Slash-Command Block Builder, Auto-Standards Suggest, and 1-Click Student Preview into MVP.', metrics: 'Reduced MVP engineering estimate by 3.5 weeks while keeping 92% user value.', artifactUrl: 'https://figma.com/file/lumina-mvp-prioritization', imageUrl: '', imageCaption: '' },
+        'step-4-1': { status: 'completed', notes: 'Sketched 8 layout concepts exploring split-screen canvases, floating toolbars, and inline slash commands to keep teachers in flow.', metrics: '8 rapid concepts narrowed to 2 testable directions.', artifactUrl: 'https://figma.com/file/lumina-sketches', imageUrl: '', imageCaption: '' },
+        'step-4-2': { status: 'completed', notes: 'Built interactive mid-fidelity wireframes testing slash-command block insertion (/quiz, /video, /rubric) versus drag-and-drop palette.', metrics: '2 interactive prototype variants tested with 6 teachers.', artifactUrl: 'https://figma.com/file/lumina-midfi-wireframes', imageUrl: '', imageCaption: '' },
+        'step-4-3': { status: 'completed', notes: 'Ran 20-minute guerrilla comprehension tests: teachers loved slash commands for speed but requested a persistent "+" insert button for discoverability.', metrics: 'Hybrid "+" trigger + "/" shortcut improved block insertion speed by 44%.', artifactUrl: 'https://figma.com/file/lumina-guerrilla-feedback', imageUrl: '', imageCaption: '' },
+        'step-4-4': { status: 'completed', notes: 'Authored clear, classroom-friendly microcopy for empty lesson states, AI standard suggestions, and non-blocking autosave confirmations.', metrics: '100% of error & empty states rewritten to eliminate technical jargon.', artifactUrl: 'https://figma.com/file/lumina-ux-copy', imageUrl: '', imageCaption: '' },
+        'step-5-1': { status: 'completed', notes: 'Explored 2 visual directions ("Editorial Daylight" vs "Playful Campus"). Selected Editorial Daylight for calm, distraction-free authoring.', metrics: 'Chosen by 85% of surveyed teachers for low eye-strain readability.', artifactUrl: 'https://figma.com/file/lumina-moodboard', imageUrl: '', imageCaption: '' },
+        'step-5-2': { status: 'completed', notes: 'Created the "Chalk & Daylight" design system with semantic tokens, high-contrast classroom-projector modes, and 42 accessible Figma components.', metrics: '42 tokenized components synced with Storybook & Tailwind CSS.', artifactUrl: 'https://figma.com/file/lumina-design-system', imageUrl: '', imageCaption: '' },
+        'step-5-3': { status: 'completed', notes: 'Delivered 42 high-fidelity screens covering Desktop Studio, Tablet Split-Screen mode, Live Classroom Projector View, and Student Differentiation Drawer.', metrics: '42/42 production screens finalized with full responsive breakpoints.', artifactUrl: 'https://figma.com/file/lumina-hifi-ui', imageUrl: buildSampleSvgGraphic('High-Fidelity Lesson Studio & Live Projector UI', '42 Responsive Screens • Tokenized Components • Instant Student Differentiation', '#0d9488', 'cover'), imageCaption: 'High-Fidelity Lumina Studio Workspace' },
+        'step-5-4': { status: 'completed', notes: 'Audited all foreground/background color pairs, focus rings, keyboard tab order, and 44x44px tablet touch targets.', metrics: '100% WCAG 2.1 AA compliance verified (minimum 4.8:1 text contrast).', artifactUrl: 'https://figma.com/file/lumina-wcag-audit', imageUrl: '', imageCaption: '' },
+        'step-6-1': { status: 'completed', notes: 'Ran moderated usability tests with 8 teachers across 4 realistic lesson-building tasks. 100% completed the core flow unassisted.', metrics: 'Task completion rose from 62% to 96%; SUS score jumped from 54 to 86.', artifactUrl: 'https://figma.com/file/lumina-usability-report', imageUrl: '', imageCaption: '' },
+        'step-6-2': { status: 'completed', notes: 'Replaced continuous rubric percentage sliders with preset point chips (5, 10, 20 pts) and added a 1-click "Distribute Evenly" button.', metrics: 'Rubric setup time dropped by 58% in follow-up verification tests.', artifactUrl: 'https://figma.com/file/lumina-iterations', imageUrl: '', imageCaption: '' },
+        'step-6-3': { status: 'completed', notes: 'Annotated Figma Dev Mode specs with token names, keyboard shortcuts, empty/error states, and partnered with 4 frontend engineers during UI QA.', metrics: 'Zero P1 visual/interaction defects at beta release.', artifactUrl: 'https://figma.com/file/lumina-dev-handoff', imageUrl: '', imageCaption: '' },
+        'step-6-4': { status: 'completed', notes: 'Beta rollout to 1,400 teachers demonstrated immediate workflow acceleration and sharp drop in support tickets around standards alignment.', metrics: '-52% avg lesson prep time | +64% 30-day activation | -41% support tickets.', artifactUrl: 'https://figma.com/file/lumina-launch-retro', imageUrl: '', imageCaption: '' }
+      }
+    };
+
+    /**
+     * =========================================================================
+     * APPLICATION STATE & PERSISTENCE
+     * =========================================================================
+     */
+    const STORAGE_KEY = 'ux_case_studio_standalone_v1';
+    const THEME_KEY = 'ux_case_studio_standalone_theme';
+
+    let state = {
+      projects: [],
+      selectedProjectId: '',
+      isDark: false,
+      workspaceView: 'tracker', // 'tracker' | 'gallery'
+      activePhaseFilter: 'all',
+      statusFilter: 'all',
+      searchQuery: '',
+      expandedSteps: { 'step-1-1': true, 'step-1-2': true },
+      caseStudyTab: 'presentation' // 'presentation' | 'markdown'
+    };
+
+    function loadState() {
+      try {
+        const savedTheme = localStorage.getItem(THEME_KEY);
+        state.isDark = savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const savedProjects = localStorage.getItem(STORAGE_KEY);
+        if (savedProjects) {
+          const parsed = JSON.parse(savedProjects);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            state.projects = parsed;
+            state.selectedProjectId = parsed[0].id;
+            return;
+          }
+        }
+      } catch (e) {}
+      state.projects = [JSON.parse(JSON.stringify(SAMPLE_PROJECT))];
+      state.selectedProjectId = SAMPLE_PROJECT.id;
+    }
+
+    function saveProjects() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.projects));
+      } catch (e) {}
+    }
+
+    function applyTheme() {
+      const root = document.documentElement;
+      if (state.isDark) {
+        root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
+      }
+      const icon = document.getElementById('theme-icon');
+      if (icon) {
+        icon.setAttribute('data-lucide', state.isDark ? 'sun' : 'moon');
+      }
+      try { localStorage.setItem(THEME_KEY, state.isDark ? 'dark' : 'light'); } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      const txt = document.getElementById('toast-text');
+      txt.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function escapeHTML(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function calculateProgress(proj) {
+      let total = 0, completed = 0, inProgress = 0, skipped = 0;
+      UX_FRAMEWORK_PHASES.forEach(p => {
+        p.steps.forEach(s => {
+          total++;
+          const st = proj.steps?.[s.id]?.status || 'not_started';
+          if (st === 'completed') completed++;
+          else if (st === 'in_progress' || st === 'in_review') inProgress++;
+          else if (st === 'skipped') skipped++;
+        });
+      });
+      const activeTotal = Math.max(1, total - skipped);
+      return {
+        total, activeTotal, completed, inProgress, skipped,
+        percentage: Math.min(100, Math.round((completed / activeTotal) * 100))
+      };
+    }
+
+    function getActiveProject() {
+      return state.projects.find(p => p.id === state.selectedProjectId) || state.projects[0] || null;
+    }
+
+    function getNextRecommendedStep(proj) {
+      if (!proj) return null;
+      let firstActive = null, firstNotStarted = null;
+      UX_FRAMEWORK_PHASES.forEach((p, pi) => {
+        p.steps.forEach((s, si) => {
+          const st = proj.steps?.[s.id]?.status || 'not_started';
+          const info = { phase: p, step: s, num: `${pi + 1}.${si + 1}`, label: st === 'in_review' ? 'In Review' : st === 'in_progress' ? 'In Progress' : 'Not Started' };
+          if (!firstActive && (st === 'in_progress' || st === 'in_review')) firstActive = info;
+          if (!firstNotStarted && st === 'not_started') firstNotStarted = info;
+        });
+      });
+      return firstActive || firstNotStarted;
+    }
+
+    /**
+     * =========================================================================
+     * RENDERING ENGINE
+     * =========================================================================
+     */
+    function renderAll() {
+      applyTheme();
+      renderSidebar();
+      renderMain();
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderSidebar() {
+      document.getElementById('project-count-label').textContent = `Your Projects (${state.projects.length})`;
+      const listEl = document.getElementById('project-list');
+      listEl.innerHTML = state.projects.map(proj => {
+        const prog = calculateProgress(proj);
+        const isSel = proj.id === state.selectedProjectId;
+        return `
+          <div onclick="selectProject('${proj.id}')" class="group relative p-3 rounded-xl border transition-all cursor-pointer ${
+            isSel
+              ? 'bg-teal-50/70 border-teal-500/40 dark:bg-[#1E293B] dark:border-teal-500/70'
+              : 'bg-transparent border-transparent hover:bg-slate-100/80 dark:bg-[#0B1120]/60 dark:hover:bg-[#1E293B]/70'
+          }">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold truncate ${isSel ? 'text-teal-900 dark:text-teal-300' : 'text-slate-800 dark:text-[#F8FAFC]'}">${escapeHTML(proj.title)}</p>
+                <p class="text-xs truncate mt-0.5 text-slate-500 dark:text-slate-400">${escapeHTML(proj.client || '')}</p>
+              </div>
+              <button onclick="event.stopPropagation(); deleteProject('${proj.id}')" title="Delete Project" class="opacity-0 group-hover:opacity-100 p-1 rounded-md text-slate-400 hover:text-rose-500 cursor-pointer">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <div class="mt-2.5 flex items-center gap-2">
+              <div class="flex-1 h-1.5 rounded-full overflow-hidden bg-slate-200 dark:bg-[#0B1120]">
+                <div class="h-full bg-teal-500 rounded-full" style="width:${prog.percentage}%"></div>
+              </div>
+              <span class="text-[11px] font-mono font-medium text-slate-500 dark:text-slate-400">${prog.percentage}%</span>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderMain() {
+      const mainEl = document.getElementById('main-workspace');
+      const proj = getActiveProject();
+      if (!proj) {
+        mainEl.innerHTML = `<div class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+          <h2 class="text-xl font-bold mb-2">No Project Selected</h2>
+          <button onclick="openProjectModal('create')" class="px-5 py-2.5 rounded-xl bg-teal-600 text-white font-semibold text-sm cursor-pointer">Create First Project</button>
+        </div>`;
+        return;
+      }
+
+      const prog = calculateProgress(proj);
+      const nextStep = getNextRecommendedStep(proj);
+
+      const headerHtml = `
+        <header class="sticky top-0 z-20 border-b backdrop-blur-md px-5 sm:px-8 py-4 bg-white/90 border-slate-200/80 dark:bg-[#0B1120]/90 dark:border-[#1E293B]">
+          <div class="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2 text-xs mb-1 text-slate-500 dark:text-slate-400">
+                <span class="inline-flex items-center gap-1 font-medium text-teal-600 dark:text-teal-400">
+                  <i data-lucide="briefcase" class="w-3.5 h-3.5"></i> ${escapeHTML(proj.client || 'Independent')}
+                </span>
+                <span>•</span><span>${escapeHTML(proj.role || '')}</span>
+                <span>•</span><span>${escapeHTML(proj.timeline || '')}</span>
+                <span>•</span><span>${escapeHTML(proj.platform || '')}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-xl sm:text-2xl font-bold tracking-tight truncate">${escapeHTML(proj.title)}</h2>
+                <button onclick="openProjectModal('edit')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer bg-teal-50 border-teal-200 text-teal-800 hover:bg-teal-100 dark:bg-[#111827] dark:border-[#334155] dark:text-teal-300 dark:hover:bg-[#1E293B]">
+                  <i data-lucide="image" class="w-3.5 h-3.5"></i> Edit / Mockups & KPIs
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+              <div class="inline-flex p-1 rounded-xl border bg-slate-100 border-slate-200 dark:bg-[#111827] dark:border-[#334155]">
+                <button onclick="setWorkspaceView('tracker')" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${state.workspaceView === 'tracker' ? 'bg-white text-slate-900 shadow-xs dark:bg-[#1E293B] dark:text-white' : 'text-slate-600 dark:text-slate-400'}">24-Step Tracker</button>
+                <button onclick="setWorkspaceView('gallery')" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${state.workspaceView === 'gallery' ? 'bg-white text-slate-900 shadow-xs dark:bg-[#1E293B] dark:text-white' : 'text-slate-600 dark:text-slate-400'}">Portfolio Gallery (${state.projects.length})</button>
+              </div>
+
+              <button onclick="openCaseStudyModal()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-500 hover:to-teal-500 text-white font-semibold text-sm flex items-center gap-2 shadow-md shadow-indigo-500/20 cursor-pointer">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                1-Click Generate Case Study
+              </button>
+            </div>
+          </div>
+        </header>`;
+
+      if (state.workspaceView === 'gallery') {
+        const cardsHtml = state.projects.map(p => {
+          const pr = calculateProgress(p);
+          return `
+            <div class="rounded-2xl border overflow-hidden flex flex-col justify-between bg-white border-slate-200 dark:bg-[#111827] dark:border-[#334155]">
+              <div>
+                ${p.coverImageUrl
+                  ? `<img src="${p.coverImageUrl}" class="w-full h-44 object-cover border-b border-slate-200/20" />`
+                  : `<div class="w-full h-32 px-6 flex items-center justify-between bg-gradient-to-br from-indigo-50 via-slate-50 to-teal-50 dark:from-[#171C3A] dark:via-[#111827] dark:to-[#0F292E] border-b border-slate-200/20">
+                      <span class="text-xs font-mono font-bold uppercase text-teal-500">${escapeHTML(p.client || 'UI/UX Project')}</span>
+                      <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white dark:bg-[#1E293B]">${pr.percentage}% Complete</span>
+                    </div>`}
+                <div class="p-5 space-y-2.5">
+                  <h4 class="text-base font-bold">${escapeHTML(p.title)}</h4>
+                  <p class="text-xs text-slate-600 dark:text-[#CBD5E1] line-clamp-2">${escapeHTML(p.headlineImpact || p.problemStatement || '')}</p>
+                </div>
+              </div>
+              <div class="px-5 py-3.5 border-t flex items-center justify-between border-slate-100 bg-slate-50/70 dark:border-[#1E293B] dark:bg-[#0B1120]/60">
+                <button onclick="selectProject('${p.id}'); setWorkspaceView('tracker')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border bg-white border-slate-200 dark:bg-[#1E293B] dark:border-[#334155] cursor-pointer">Open Steps (${pr.completed}/${pr.activeTotal})</button>
+                <button onclick="selectProject('${p.id}'); openCaseStudyModal()" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold cursor-pointer">View Case Study</button>
+              </div>
+            </div>`;
+        }).join('');
+
+        mainEl.innerHTML = `${headerHtml}
+          <div class="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-6 space-y-6">
+            <div>
+              <h3 class="text-lg font-bold">Portfolio Showcase Index</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Browse all tracked UI/UX projects and launch their 1-click Case Studies.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">${cardsHtml}</div>
+          </div>`;
+        return;
+      }
+
+      // Tracker View
+      const q = state.searchQuery.trim().toLowerCase();
+      const phasesHtml = UX_FRAMEWORK_PHASES
+        .filter(ph => state.activePhaseFilter === 'all' || ph.id === state.activePhaseFilter)
+        .map(ph => {
+          const steps = ph.steps.filter(st => {
+            const sData = proj.steps?.[st.id] || { status: 'not_started', notes: '', metrics: '' };
+            const statusOk = state.statusFilter === 'all' || sData.status === state.statusFilter;
+            const textOk = !q || st.title.toLowerCase().includes(q) || st.deliverable.toLowerCase().includes(q) || (sData.notes || '').toLowerCase().includes(q);
+            return statusOk && textOk;
+          });
+          if (!steps.length) return '';
+
+          const doneCount = ph.steps.filter(s => proj.steps?.[s.id]?.status === 'completed').length;
+          const pMeta = proj.phaseMeta?.[ph.id] || { dueDate: '', signedOff: false };
+
+          const stepsHtml = steps.map(st => {
+            const sData = proj.steps?.[st.id] || { status: 'not_started', notes: '', metrics: '', artifactUrl: '', imageUrl: '', imageCaption: '' };
+            const stObj = STATUS_OPTIONS.find(o => o.value === sData.status) || STATUS_OPTIONS[0];
+            const isExp = !!state.expandedSteps[st.id];
+            const hasDoc = Boolean((sData.notes && sData.notes.trim()) || (sData.metrics && sData.metrics.trim()) || sData.imageUrl);
+
+            return `
+              <div id="step-card-${st.id}" class="rounded-2xl border transition-all bg-white border-slate-200/90 dark:bg-[#111827] dark:border-[#334155]">
+                <div onclick="toggleStep('${st.id}')" class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer select-none">
+                  <div class="flex items-start sm:items-center gap-3 min-w-0">
+                    <i data-lucide="${isExp ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4 text-slate-400 shrink-0 mt-0.5 sm:mt-0"></i>
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-semibold text-sm ${sData.status === 'skipped' ? 'line-through text-slate-400' : ''}">${escapeHTML(st.title)}</span>
+                        ${hasDoc ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/80 dark:text-teal-300 dark:border-teal-800/70">Case Study Ready</span>` : ''}
+                        ${sData.imageUrl ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/80 dark:text-indigo-300 dark:border-indigo-800/70">Visual</span>` : ''}
+                      </div>
+                      <p class="text-xs mt-0.5 truncate text-slate-500 dark:text-slate-400">Deliverable: ${escapeHTML(st.deliverable)}</p>
+                    </div>
+                  </div>
+                  <div onclick="event.stopPropagation()" class="self-end sm:self-center shrink-0">
+                    <select onchange="updateStep('${st.id}', { status: this.value })" class="px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer focus:outline-none ${stObj.badgeClass}">
+                      ${STATUS_OPTIONS.map(o => `<option value="${o.value}" ${o.value === sData.status ? 'selected' : ''} class="bg-white text-slate-900 dark:bg-[#1E293B] dark:text-white">${o.label}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+
+                ${isExp ? `
+                  <div class="px-4 pb-4 pt-3 border-t space-y-4 border-slate-100 bg-slate-50/50 dark:border-[#1E293B] dark:bg-[#0B1120]/50">
+                    <div class="p-3 rounded-xl border text-xs bg-indigo-50/80 border-indigo-200/70 text-indigo-950 dark:bg-indigo-950/50 dark:border-indigo-800/60 dark:text-indigo-200">
+                      <strong>UX Practice Guidance:</strong> ${escapeHTML(st.guidance)}
+                    </div>
+
+                    <div>
+                      <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <label class="text-xs font-semibold text-slate-700 dark:text-[#CBD5E1]">Key Decisions, Research Findings & Rationale</label>
+                        <button type="button" onclick="generateStepAISuggestion('${ph.id}', '${st.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/80 dark:border-indigo-700/80 dark:text-indigo-300">
+                          <i data-lucide="sparkles" class="w-3 h-3"></i>
+                          ${sData.notes && sData.notes.trim() ? 'AI Polish & Expand' : 'AI Suggest Description'}
+                        </button>
+                      </div>
+                      <textarea rows="3" onchange="updateStep('${st.id}', { notes: this.value })" placeholder="Document what you did, why you made this decision..." class="w-full px-3 py-2 rounded-xl border text-sm bg-white border-slate-200 dark:bg-[#0B1120] dark:border-[#334155] focus:outline-none">${escapeHTML(sData.notes || '')}</textarea>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-[#CBD5E1]">Quantitative Evidence / Metrics</label>
+                        <input type="text" value="${escapeHTML(sData.metrics || '')}" onchange="updateStep('${st.id}', { metrics: this.value })" placeholder="e.g., 8 user interviews, 94% task success..." class="w-full px-3 py-2 rounded-xl border text-xs bg-white border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-[#CBD5E1]">Figma / Artifact Link</label>
+                        <input type="url" value="${escapeHTML(sData.artifactUrl || '')}" onchange="updateStep('${st.id}', { artifactUrl: this.value })" placeholder="https://figma.com/file/..." class="w-full px-3 py-2 rounded-xl border text-xs bg-white border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]" />
+                      </div>
+                    </div>
+
+                    <div class="p-3 rounded-xl border bg-white border-slate-200/80 dark:bg-[#111827]/70 dark:border-[#334155]">
+                      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <label class="text-xs font-semibold text-slate-700 dark:text-[#CBD5E1]">Visual Evidence / Screenshot (Embeds in Case Study & PDF)</label>
+                        <label class="px-2.5 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 border-slate-200 text-teal-700 dark:bg-[#1E293B] dark:border-[#334155] dark:text-teal-300">
+                          <i data-lucide="upload" class="w-3 h-3"></i> Upload Image
+                          <input type="file" accept="image/*" onchange="handleStepImageFile('${st.id}', this.files[0])" class="hidden" />
+                        </label>
+                      </div>
+                      ${sData.imageUrl ? `
+                        <div class="flex flex-col sm:flex-row items-start gap-3">
+                          <img src="${sData.imageUrl}" class="w-36 h-24 object-cover rounded-lg border border-slate-300/30" />
+                          <div class="flex-1 w-full space-y-2">
+                            <input type="text" value="${escapeHTML(sData.imageCaption || '')}" onchange="updateStep('${st.id}', { imageCaption: this.value })" placeholder="Figure caption..." class="w-full px-3 py-1.5 rounded-lg border text-xs bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]" />
+                            <button type="button" onclick="updateStep('${st.id}', { imageUrl: '', imageCaption: '' })" class="text-xs text-rose-500 font-semibold cursor-pointer">Remove Image</button>
+                          </div>
+                        </div>` : `
+                        <input type="url" value="" onchange="updateStep('${st.id}', { imageUrl: this.value })" placeholder="Or paste image URL (https://...) or press Ctrl+V..." class="w-full px-3 py-1.5 rounded-lg border text-xs bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]" />`}
+                    </div>
+                  </div>` : ''}
+              </div>`;
+          }).join('');
+
+          return `
+            <section class="space-y-3">
+              <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 px-1">
+                <div>
+                  <div class="flex items-center gap-2.5">
+                    <span class="px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/90 dark:text-indigo-300">PHASE ${ph.number}</span>
+                    <h3 class="text-base sm:text-lg font-bold">${escapeHTML(ph.title)}</h3>
+                  </div>
+                  <p class="text-xs mt-0.5 text-slate-500 dark:text-slate-400">${escapeHTML(ph.subtitle)}</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input type="date" value="${pMeta.dueDate || ''}" onchange="updatePhaseMeta('${ph.id}', { dueDate: this.value })" class="px-2.5 py-1 rounded-lg border text-xs bg-white border-slate-200 dark:bg-[#111827] dark:border-[#334155]" />
+                  <button onclick="updatePhaseMeta('${ph.id}', { signedOff: ${!pMeta.signedOff} })" class="px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer ${pMeta.signedOff ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/70 dark:border-emerald-700/80 dark:text-emerald-300' : 'bg-white border-slate-200 text-slate-500 dark:bg-[#111827] dark:border-[#334155]'}">
+                    ${pMeta.signedOff ? '✓ Signed Off' : 'Sign Off'}
+                  </button>
+                  <span class="text-xs font-mono font-semibold px-2.5 py-1 rounded-full border bg-white border-slate-200 dark:bg-[#111827] dark:border-[#334155]">${doneCount}/${ph.steps.length} Done</span>
+                </div>
+              </div>
+              <div class="space-y-2.5">${stepsHtml}</div>
+            </section>`;
+        }).join('');
+
+      mainEl.innerHTML = `${headerHtml}
+        <div class="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-6 space-y-6">
+          ${nextStep ? `
+            <section class="p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-indigo-50/80 to-teal-50/80 border-teal-200/80 dark:from-[#131C31] dark:to-[#0F2429] dark:border-teal-800/60">
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">Next Recommended Step (${nextStep.num}) • ${nextStep.label}</div>
+                <p class="text-sm font-bold mt-0.5">${escapeHTML(nextStep.step.title)}</p>
+              </div>
+              <button onclick="jumpToStep('${nextStep.step.id}')" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold cursor-pointer self-start sm:self-center">Jump & Document →</button>
+            </section>` : `
+            <section class="p-4 rounded-2xl border flex items-center justify-between gap-3 bg-teal-50 border-teal-200 dark:bg-teal-950/40 dark:border-teal-800/60">
+              <span class="text-sm font-semibold text-teal-700 dark:text-teal-300">🎉 All active UX steps are 100% completed! Your portfolio case study is ready to export.</span>
+              <button onclick="openCaseStudyModal()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 text-white text-xs font-semibold cursor-pointer">Open Case Study</button>
+            </section>`}
+
+          <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 p-5 rounded-2xl border flex flex-col justify-between gap-3 bg-white border-slate-200/90 dark:bg-[#111827] dark:border-[#334155]">
+              <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1.5">Problem Statement & North Star Goal</div>
+                <p class="text-sm leading-relaxed text-slate-700 dark:text-[#CBD5E1]">${escapeHTML(proj.problemStatement || 'Click Edit to add a problem statement.')}</p>
+              </div>
+              ${proj.headlineImpact ? `<div class="p-3 rounded-xl border bg-teal-50 border-teal-200/70 text-teal-900 dark:bg-teal-950/60 dark:border-teal-800/70 dark:text-teal-200 text-xs"><strong>Headline Impact:</strong> ${escapeHTML(proj.headlineImpact)}</div>` : ''}
+            </div>
+
+            <div class="p-5 rounded-2xl border flex flex-col justify-between bg-white border-slate-200/90 dark:bg-[#111827] dark:border-[#334155]">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Case Study Readiness</span>
+                  <span class="text-lg font-extrabold font-mono text-teal-600 dark:text-teal-400">${prog.percentage}%</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full overflow-hidden my-2.5 bg-slate-100 dark:bg-[#1E293B]">
+                  <div class="h-full bg-gradient-to-r from-teal-500 to-indigo-500 rounded-full" style="width:${prog.percentage}%"></div>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 pt-3 border-t text-center border-slate-100 dark:border-[#1E293B]">
+                <div><div class="text-base font-bold text-teal-600 dark:text-teal-400">${prog.completed}</div><div class="text-[11px] text-slate-500">Done</div></div>
+                <div><div class="text-base font-bold text-amber-500 dark:text-amber-400">${prog.inProgress}</div><div class="text-[11px] text-slate-500">Active</div></div>
+                <div><div class="text-base font-bold text-slate-600 dark:text-[#CBD5E1]">${prog.activeTotal - prog.completed - prog.inProgress}</div><div class="text-[11px] text-slate-500">Remaining</div></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Filter Bar -->
+          <section class="p-3.5 rounded-2xl border flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white border-slate-200/90 dark:bg-[#111827] dark:border-[#334155]">
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+              <button onclick="setPhaseFilter('all')" class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer ${state.activePhaseFilter === 'all' ? 'bg-slate-900 text-white dark:bg-teal-500 dark:text-slate-950' : 'text-slate-600 dark:text-[#CBD5E1]'}">All 6 Phases</button>
+              ${UX_FRAMEWORK_PHASES.map(ph => `<button onclick="setPhaseFilter('${ph.id}')" class="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer ${state.activePhaseFilter === ph.id ? 'bg-teal-600 text-white' : 'text-slate-600 dark:text-[#CBD5E1]'}">${ph.number}. ${ph.title.split('&')[0].trim()}</button>`).join('')}
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" value="${escapeHTML(state.searchQuery)}" oninput="setSearchQuery(this.value)" placeholder="Search steps or notes..." class="px-3 py-1.5 rounded-lg border text-xs w-44 bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]" />
+              <select onchange="setStatusFilter(this.value)" class="py-1.5 px-2.5 rounded-lg border text-xs font-medium bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]">
+                <option value="all">All Statuses</option>
+                ${STATUS_OPTIONS.map(o => `<option value="${o.value}" ${o.value === state.statusFilter ? 'selected' : ''}>${o.label}</option>`).join('')}
+              </select>
+              <button onclick="setAllExpanded(true)" class="px-2 py-1 text-xs text-slate-500 hover:text-teal-500 cursor-pointer">Expand All</button>
+              <button onclick="setAllExpanded(false)" class="px-2 py-1 text-xs text-slate-500 hover:text-teal-500 cursor-pointer">Collapse</button>
+            </div>
+          </section>
+
+          <div class="space-y-6 pb-12">${phasesHtml || '<p class="text-center text-sm text-slate-500 py-8">No steps match your filter.</p>'}</div>
+        </div>`;
+    }
+
+    /**
+     * =========================================================================
+     * INTERACTIVE ACTIONS
+     * =========================================================================
+     */
+    window.selectProject = (id) => { state.selectedProjectId = id; renderAll(); };
+    window.setWorkspaceView = (v) => { state.workspaceView = v; renderAll(); };
+    window.setPhaseFilter = (f) => { state.activePhaseFilter = f; renderMain(); if (window.lucide) window.lucide.createIcons(); };
+    window.setStatusFilter = (s) => { state.statusFilter = s; renderMain(); if (window.lucide) window.lucide.createIcons(); };
+    window.setSearchQuery = (q) => { state.searchQuery = q; renderMain(); if (window.lucide) window.lucide.createIcons(); };
+    window.toggleStep = (stepId) => { state.expandedSteps[stepId] = !state.expandedSteps[stepId]; renderMain(); if (window.lucide) window.lucide.createIcons(); };
+    window.setAllExpanded = (val) => {
+      UX_FRAMEWORK_PHASES.forEach(p => p.steps.forEach(s => { state.expandedSteps[s.id] = val; }));
+      renderMain(); if (window.lucide) window.lucide.createIcons();
+    };
+    window.jumpToStep = (stepId) => {
+      state.activePhaseFilter = 'all'; state.statusFilter = 'all'; state.searchQuery = '';
+      state.expandedSteps[stepId] = true;
+      renderMain(); if (window.lucide) window.lucide.createIcons();
+      setTimeout(() => document.getElementById(`step-card-${stepId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+    };
+
+    window.updateStep = (stepId, patch) => {
+      const proj = getActiveProject();
+      if (!proj) return;
+      proj.steps[stepId] = { ...(proj.steps[stepId] || {}), ...patch };
+      saveProjects();
+      renderAll();
+    };
+
+    window.updatePhaseMeta = (phaseId, patch) => {
+      const proj = getActiveProject();
+      if (!proj) return;
+      proj.phaseMeta = proj.phaseMeta || {};
+      proj.phaseMeta[phaseId] = { ...(proj.phaseMeta[phaseId] || {}), ...patch };
+      saveProjects();
+      renderMain(); if (window.lucide) window.lucide.createIcons();
+    };
+
+    window.deleteProject = (id) => {
+      state.projects = state.projects.filter(p => p.id !== id);
+      if (state.selectedProjectId === id) state.selectedProjectId = state.projects[0]?.id || '';
+      saveProjects();
+      renderAll();
+      showToast('Project deleted');
+    };
+
+    window.handleStepImageFile = (stepId, file) => {
+      if (!file || !file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const scale = Math.min(1, 960 / img.width);
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          updateStep(stepId, { imageUrl: canvas.toDataURL('image/jpeg', 0.8), imageCaption: file.name.replace(/\.[^/.]+$/, '') });
+          showToast('Screenshot attached to step');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.generateStepAISuggestion = (phaseId, stepId) => {
+      const proj = getActiveProject();
+      const phase = UX_FRAMEWORK_PHASES.find(p => p.id === phaseId);
+      const step = phase?.steps.find(s => s.id === stepId);
+      if (!proj || !step) return;
+      const existing = proj.steps[stepId] || {};
+      const draftNotes = existing.notes?.trim()
+        ? `${existing.notes.trim()} — Refined and validated through structured ${step.title.toLowerCase()} deliverables (${step.deliverable}) to align user needs with ${proj.title} product outcomes.`
+        : `Executed ${step.title.toLowerCase()} for ${proj.title} (${proj.platform || 'Web & Mobile'}) to produce the ${step.deliverable}. Directly addressed "${(proj.problemStatement || 'core user workflow friction').slice(0, 95)}..." with evidence-backed UX decisions.`;
+      const draftMetrics = existing.metrics?.trim() || `Deliverable signed off; benchmarked against ${proj.keyKpis || 'target usability & completion KPIs'}.`;
+      updateStep(stepId, {
+        notes: draftNotes,
+        metrics: draftMetrics,
+        status: existing.status === 'not_started' ? 'in_progress' : existing.status
+      });
+      showToast(`Smart UX draft added for "${step.title}"`);
+    };
+
+    /**
+     * =========================================================================
+     * NEW / EDIT PROJECT MODAL
+     * =========================================================================
+     */
+    window.openProjectModal = (mode = 'create') => {
+      const proj = mode === 'edit' ? getActiveProject() : null;
+      const modalRoot = document.getElementById('modal-root');
+      modalRoot.classList.remove('hidden');
+      modalRoot.innerHTML = `
+        <div class="w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden max-h-[92vh] flex flex-col bg-white border-slate-200 dark:bg-[#111827] dark:border-[#334155]">
+          <div class="px-6 py-4 border-b flex items-center justify-between border-slate-200 dark:border-[#1E293B]">
+            <h3 class="font-bold text-lg">${mode === 'create' ? 'Start New UI/UX Project' : 'Edit Project Details & Showcase Graphics'}</h3>
+            <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <form onsubmit="submitProjectModal(event, '${mode}')" class="p-6 space-y-4 overflow-y-auto">
+            ${mode === 'create' ? `
+              <div>
+                <label class="block text-xs font-semibold mb-1.5">Starter Workflow Template</label>
+                <select id="pm-template" class="w-full px-3.5 py-2 rounded-xl border text-sm bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]">
+                  ${PROJECT_TEMPLATES.map(t => `<option value="${t.id}">${t.name} — ${t.description}</option>`).join('')}
+                </select>
+              </div>` : ''}
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Project Title *</label>
+              <input id="pm-title" required type="text" value="${escapeHTML(proj?.title || '')}" placeholder="e.g., FinPulse Mobile Banking Redesign" class="w-full px-3.5 py-2 rounded-xl border text-sm bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div><label class="block text-xs font-semibold mb-1">Client / Organization</label><input id="pm-client" type="text" value="${escapeHTML(proj?.client || '')}" class="w-full px-3.5 py-2 rounded-xl border text-sm bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]" /></div>
+              <div><label class="block text-xs font-semibold mb-1">Your Role</label><input id="pm-role" type="text" value="${escapeHTML(proj?.role || 'Lead Product Designer (UI/UX)')}" class="w-full px-3.5 py-2 rounded-xl border text-sm bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]" /></div>
+              <div><label class="block text-xs font-semibold mb-1">Timeline</label><input id="pm-timeline" type="text" value="${escapeHTML(proj?.timeline || '10 Weeks')}" class="w-full px-3.5 py-2 rounded-xl border text-sm bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]" /></div>
+              <div><label class="block text-xs font-semibold mb-1">Platform</label><input id="pm-platform" type="text" value="${escapeHTML(proj?.platform || 'Web & Mobile')}" class="w-full px-3.5 py-2 rounded-xl border text-sm bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]" /></div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Problem Statement & Context</label>
+              <textarea id="pm-problem" rows="3" class="w-full px-3.5 py-2 rounded-xl border text-sm bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]">${escapeHTML(proj?.problemStatement || '')}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Headline Impact / Outcomes</label>
+              <textarea id="pm-impact" rows="2" class="w-full px-3.5 py-2 rounded-xl border text-sm bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]">${escapeHTML(proj?.headlineImpact || '')}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Visual KPI Stat Cards (Comma-separated)</label>
+              <input id="pm-kpis" type="text" value="${escapeHTML(proj?.keyKpis || '')}" placeholder="-45% Task Time, +32% Conversion, 85 SUS Score" class="w-full px-3.5 py-2 rounded-xl border text-sm bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div><label class="block text-xs font-semibold mb-1">Cover Image Upload</label><input id="pm-cover-file" type="file" accept="image/*" class="text-xs w-full" /></div>
+              <div><label class="block text-xs font-semibold mb-1">Before UI Upload</label><input id="pm-before-file" type="file" accept="image/*" class="text-xs w-full" /></div>
+              <div><label class="block text-xs font-semibold mb-1">After UI Upload</label><input id="pm-after-file" type="file" accept="image/*" class="text-xs w-full" /></div>
+            </div>
+            <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-[#1E293B]">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-[#334155] cursor-pointer">Cancel</button>
+              <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-teal-600 hover:bg-teal-500 text-white cursor-pointer">${mode === 'create' ? 'Create Project' : 'Save Changes'}</button>
+            </div>
+          </form>
+        </div>`;
+      if (window.lucide) window.lucide.createIcons();
+    };
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve) => {
+        if (!file) return resolve('');
+        const r = new FileReader();
+        r.onload = (e) => resolve(e.target.result);
+        r.readAsDataURL(file);
+      });
+    }
+
+    window.submitProjectModal = async (e, mode) => {
+      e.preventDefault();
+      const title = document.getElementById('pm-title').value.trim();
+      if (!title) return;
+      const client = document.getElementById('pm-client').value.trim();
+      const role = document.getElementById('pm-role').value.trim();
+      const timeline = document.getElementById('pm-timeline').value.trim();
+      const platform = document.getElementById('pm-platform').value.trim();
+      const problemStatement = document.getElementById('pm-problem').value.trim();
+      const headlineImpact = document.getElementById('pm-impact').value.trim();
+      const keyKpis = document.getElementById('pm-kpis').value.trim();
+
+      const coverData = await readFileAsDataURL(document.getElementById('pm-cover-file').files[0]);
+      const beforeData = await readFileAsDataURL(document.getElementById('pm-before-file').files[0]);
+      const afterData = await readFileAsDataURL(document.getElementById('pm-after-file').files[0]);
+
+      if (mode === 'create') {
+        const tplId = document.getElementById('pm-template').value;
+        const tpl = PROJECT_TEMPLATES.find(t => t.id === tplId) || PROJECT_TEMPLATES[0];
+        const steps = {};
+        UX_FRAMEWORK_PHASES.forEach(p => p.steps.forEach(s => {
+          steps[s.id] = { status: tpl.skippedSteps.includes(s.id) ? 'skipped' : 'not_started', notes: '', metrics: '', artifactUrl: '', imageUrl: '', imageCaption: '' };
+        }));
+        const newProj = {
+          id: `proj-${Date.now()}`, title, client, role, timeline, platform, problemStatement, headlineImpact, keyKpis,
+          coverImageUrl: coverData, beforeImageUrl: beforeData, afterImageUrl: afterData, phaseMeta: {}, steps
+        };
+        state.projects.unshift(newProj);
+        state.selectedProjectId = newProj.id;
+        state.workspaceView = 'tracker';
+        showToast(`Created "${title}"`);
+      } else {
+        const proj = getActiveProject();
+        if (proj) {
+          Object.assign(proj, { title, client, role, timeline, platform, problemStatement, headlineImpact, keyKpis });
+          if (coverData) proj.coverImageUrl = coverData;
+          if (beforeData) proj.beforeImageUrl = beforeData;
+          if (afterData) proj.afterImageUrl = afterData;
+          showToast('Project updated');
+        }
+      }
+      saveProjects();
+      closeModal();
+      renderAll();
+    };
+
+    window.closeModal = () => {
+      document.getElementById('modal-root').classList.add('hidden');
+      document.getElementById('modal-root').innerHTML = '';
+    };
+
+    /**
+     * =========================================================================
+     * 1-CLICK CASE STUDY MODAL & DIRECT PDF EXPORT
+     * =========================================================================
+     */
+    function buildMarkdown(proj) {
+      const lines = [`# ${proj.title}`, ``, `> **Client:** ${proj.client || 'N/A'} | **Role:** ${proj.role || 'Product Designer'} | **Timeline:** ${proj.timeline || 'N/A'} | **Platform:** ${proj.platform || 'Web/Mobile'}`, ``];
+      if (proj.headlineImpact) lines.push(`## Key Outcome & Impact`, `**${proj.headlineImpact}**`, ``);
+      lines.push(`## Problem Statement`, proj.problemStatement || '_Not documented yet._', ``);
+      UX_FRAMEWORK_PHASES.forEach(ph => {
+        lines.push(`## ${ph.caseStudySection}`);
+        ph.steps.forEach(st => {
+          const d = proj.steps?.[st.id];
+          if (d && (d.notes || d.metrics || d.status === 'completed')) {
+            lines.push(`### ${st.title}`);
+            if (d.notes) lines.push(d.notes);
+            if (d.metrics) lines.push(`- **Evidence:** ${d.metrics}`);
+            lines.push(``);
+          }
+        });
+      });
+      return lines.join('\n');
+    }
+
+    window.openCaseStudyModal = () => {
+      const proj = getActiveProject();
+      if (!proj) return;
+      const prog = calculateProgress(proj);
+      const md = buildMarkdown(proj);
+
+      const kpiStrip = proj.keyKpis
+        ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-4">${proj.keyKpis.split(',').map(k => k.trim()).filter(Boolean).map(kpi => {
+            const pts = kpi.split(' ');
+            return `<div class="p-3 rounded-xl border text-center bg-slate-50 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155]"><div class="text-lg font-extrabold text-teal-500">${escapeHTML(pts[0])}</div><div class="text-[11px] text-slate-500 dark:text-slate-300">${escapeHTML(pts.slice(1).join(' ') || 'Impact')}</div></div>`;
+          }).join('')}</div>`
+        : '';
+
+      const sectionsHtml = UX_FRAMEWORK_PHASES.map(ph => {
+        const items = ph.steps.filter(st => {
+          const d = proj.steps?.[st.id];
+          return d && (d.notes || d.metrics || d.imageUrl || d.status === 'completed');
+        });
+        return `
+          <section class="space-y-3">
+            <h2 class="text-lg font-bold border-b pb-1.5 border-slate-200 dark:border-[#1E293B]">${escapeHTML(ph.caseStudySection)}</h2>
+            ${items.length ? items.map(st => {
+              const d = proj.steps[st.id];
+              return `<div class="p-4 rounded-xl border bg-slate-50/80 border-slate-200 dark:bg-[#0B1120] dark:border-[#334155] space-y-2">
+                <h3 class="font-bold text-sm">${escapeHTML(st.title)}</h3>
+                ${d.notes ? `<p class="text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-[#CBD5E1]">${escapeHTML(d.notes)}</p>` : ''}
+                ${d.metrics ? `<div class="text-xs font-semibold text-teal-600 dark:text-teal-400">✓ ${escapeHTML(d.metrics)}</div>` : ''}
+                ${d.imageUrl ? `<img src="${d.imageUrl}" class="max-h-72 rounded-lg border border-slate-300/30 mt-2" />` : ''}
+              </div>`;
+            }).join('') : `<p class="text-xs italic text-slate-500">${escapeHTML(ph.subtitle)}</p>`}
+          </section>`;
+      }).join('');
+
+      const modalRoot = document.getElementById('modal-root');
+      modalRoot.classList.remove('hidden');
+      modalRoot.innerHTML = `
+        <div class="w-full max-w-5xl max-h-[92vh] rounded-3xl border shadow-2xl flex flex-col overflow-hidden bg-white border-slate-200 dark:bg-[#111827] dark:border-[#334155]">
+          <div class="px-5 py-4 border-b flex flex-wrap items-center justify-between gap-3 bg-slate-50/80 border-slate-200 dark:bg-[#0B1120] dark:border-[#1E293B]">
+            <div>
+              <h3 class="font-bold text-base">1-Click Generated Case Study (${prog.percentage}% Complete)</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Ready for portfolio publishing, Markdown export, or direct PDF download</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="toggleCaseStudyView('presentation')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${state.caseStudyTab === 'presentation' ? 'bg-teal-600 text-white border-teal-600' : 'bg-white dark:bg-[#1E293B] border-slate-200 dark:border-[#334155]'}">Portfolio View</button>
+              <button onclick="toggleCaseStudyView('markdown')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${state.caseStudyTab === 'markdown' ? 'bg-teal-600 text-white border-teal-600' : 'bg-white dark:bg-[#1E293B] border-slate-200 dark:border-[#334155]'}">Markdown</button>
+              <button onclick="copyCaseStudyMarkdown()" class="px-3 py-1.5 rounded-lg border text-xs font-semibold bg-white dark:bg-[#1E293B] border-slate-200 dark:border-[#334155] cursor-pointer">Copy MD</button>
+              <button onclick="downloadDirectPDF()" class="px-3.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold cursor-pointer">Download PDF</button>
+              <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+          </div>
+          <div class="flex-1 overflow-y-auto p-6 sm:p-10">
+            ${state.caseStudyTab === 'markdown'
+              ? `<pre class="max-w-3xl mx-auto p-5 rounded-2xl border text-xs font-mono whitespace-pre-wrap bg-slate-900 text-slate-100 border-slate-800">${escapeHTML(md)}</pre>`
+              : `<article class="max-w-3xl mx-auto space-y-8">
+                  <div class="space-y-3 border-b pb-6 border-slate-200 dark:border-[#1E293B]">
+                    <span class="px-3 py-1 rounded-full text-xs font-bold uppercase bg-teal-50 text-teal-700 border border-teal-200 dark:bg-teal-950/80 dark:text-teal-300 dark:border-teal-800">UI/UX Case Study</span>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold">${escapeHTML(proj.title)}</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400"><strong>Client:</strong> ${escapeHTML(proj.client)} • <strong>Role:</strong> ${escapeHTML(proj.role)} • <strong>Timeline:</strong> ${escapeHTML(proj.timeline)}</p>
+                    ${proj.coverImageUrl ? `<img src="${proj.coverImageUrl}" class="w-full max-h-72 object-cover rounded-2xl border border-slate-300/30 mt-3" />` : ''}
+                    ${proj.headlineImpact ? `<div class="p-4 rounded-xl border bg-teal-50/80 border-teal-200 text-teal-950 dark:bg-teal-950/60 dark:border-teal-800 dark:text-teal-100 text-sm font-semibold">${escapeHTML(proj.headlineImpact)}</div>` : ''}
+                    ${kpiStrip}
+                  </div>
+                  <div>
+                    <h2 class="text-lg font-bold mb-2">Problem Statement</h2>
+                    <p class="text-sm leading-relaxed text-slate-700 dark:text-[#CBD5E1]">${escapeHTML(proj.problemStatement || '')}</p>
+                  </div>
+                  ${(proj.beforeImageUrl || proj.afterImageUrl) ? `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      ${proj.beforeImageUrl ? `<div><img src="${proj.beforeImageUrl}" class="w-full h-48 object-cover rounded-xl border" /><p class="text-xs font-semibold text-rose-500 mt-1">Before: Legacy Experience</p></div>` : ''}
+                      ${proj.afterImageUrl ? `<div><img src="${proj.afterImageUrl}" class="w-full h-48 object-cover rounded-xl border" /><p class="text-xs font-semibold text-teal-500 mt-1">After: Redesigned Solution</p></div>` : ''}
+                    </div>` : ''}
+                  ${sectionsHtml}
+                </article>`}
+          </div>
+        </div>`;
+      if (window.lucide) window.lucide.createIcons();
+    };
+
+    window.toggleCaseStudyView = (tab) => { state.caseStudyTab = tab; openCaseStudyModal(); };
+
+    window.copyCaseStudyMarkdown = () => {
+      const proj = getActiveProject();
+      if (!proj) return;
+      const ta = document.createElement('textarea');
+      ta.value = buildMarkdown(proj);
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Markdown copied to clipboard');
+    };
+
+    window.downloadDirectPDF = () => {
+      const proj = getActiveProject();
+      if (!proj || !window.jspdf) {
+        showToast('PDF engine loading—please try again in a second');
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const margin = 44;
+      const width = pageW - margin * 2;
+      let y = 48;
+
+      const checkPage = (need = 40) => { if (y + need > pageH - 44) { doc.addPage(); y = 48; } };
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(18);
+      doc.setTextColor(15, 23, 42);
+      const tLines = doc.splitTextToSize(proj.title, width);
+      doc.text(tLines, margin, y);
+      y += tLines.length * 22 + 8;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Client: ${proj.client || 'N/A'}  |  Role: ${proj.role || 'Designer'}  |  Timeline: ${proj.timeline || 'N/A'}`, margin, y);
+      y += 22;
+
+      if (proj.headlineImpact) {
+        checkPage(50);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(15, 118, 110);
+        const impLines = doc.splitTextToSize(`Impact: ${proj.headlineImpact}`, width);
+        doc.text(impLines, margin, y);
+        y += impLines.length * 14 + 14;
+      }
+
+      UX_FRAMEWORK_PHASES.forEach(ph => {
+        checkPage(44);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(15, 23, 42);
+        doc.text(ph.caseStudySection, margin, y);
+        y += 16;
+
+        ph.steps.forEach(st => {
+          const d = proj.steps?.[st.id];
+          if (!d || (!d.notes && !d.metrics && d.status !== 'completed')) return;
+          checkPage(45);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10);
+          doc.setTextColor(30, 41, 59);
+          doc.text(`• ${st.title}`, margin + 6, y);
+          y += 14;
+
+          if (d.notes) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.5);
+            doc.setTextColor(51, 65, 85);
+            const nLines = doc.splitTextToSize(d.notes, width - 16);
+            checkPage(nLines.length * 13);
+            doc.text(nLines, margin + 14, y);
+            y += nLines.length * 13 + 4;
+          }
+          if (d.metrics) {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9);
+            doc.setTextColor(15, 118, 110);
+            const mLines = doc.splitTextToSize(`Evidence: ${d.metrics}`, width - 16);
+            doc.text(mLines, margin + 14, y);
+            y += mLines.length * 13 + 6;
+          }
+        });
+        y += 8;
+      });
+
+      const slug = proj.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      doc.save(`${slug || 'ux-case-study'}.pdf`);
+      showToast(`Downloaded "${slug || 'ux-case-study'}.pdf"`);
+    };
+
+    // Event Listeners
+    document.getElementById('theme-toggle-btn').addEventListener('click', () => { state.isDark = !state.isDark; renderAll(); });
+    document.getElementById('open-new-project-btn').addEventListener('click', () => openProjectModal('create'));
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state.projects, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `ux-case-studio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast('Backup JSON exported');
+    });
+    document.getElementById('import-json-btn').addEventListener('click', () => document.getElementById('import-json-input').click());
+    document.getElementById('import-json-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed) && parsed.length) {
+            state.projects = parsed;
+            state.selectedProjectId = parsed[0].id;
+            saveProjects();
+            renderAll();
+            showToast('Workspace restored');
+          }
+        } catch (err) { showToast('Invalid JSON file'); }
+      };
+      r.readAsText(file);
+    });
+    document.getElementById('restore-sample-btn').addEventListener('click', () => {
+      const idx = state.projects.findIndex(p => p.id === SAMPLE_PROJECT.id);
+      const copy = JSON.parse(JSON.stringify(SAMPLE_PROJECT));
+      if (idx >= 0) state.projects[idx] = copy;
+      else state.projects.unshift(copy);
+      state.selectedProjectId = copy.id;
+      saveProjects();
+      renderAll();
+      showToast('Loaded 100% completed sample project');
+    });
+
+    // Global Ctrl+V Paste Image Support
+    window.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith('image/')) {
+          const openIds = Object.keys(state.expandedSteps).filter(k => state.expandedSteps[k]);
+          const targetId = openIds[openIds.length - 1];
+          if (targetId) {
+            e.preventDefault();
+            handleStepImageFile(targetId, items[i].getAsFile());
+          }
+          break;
+        }
+      }
+    });
+
+    // Initialize App
+    window.onload = () => {
+      loadState();
+      renderAll();
+    };
+  </script>
+</body>
+</html>
