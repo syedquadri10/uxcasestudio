@@ -51,7 +51,7 @@
             </div>
             <div>
               <h1 class="font-bold text-base tracking-tight leading-tight text-slate-900 dark:text-[#F8FAFC]">UX Case Studio</h1>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Standalone Portable App</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">GitHub Pages + data.json Sync</p>
             </div>
           </div>
 
@@ -77,7 +77,7 @@
         </div>
       </div>
 
-      <!-- Bottom Backup / Restore / Reset -->
+      <!-- Bottom Backup / Restore / Sync / Reset -->
       <div class="p-4 border-t space-y-2 border-slate-200/80 bg-slate-50/70 dark:border-[#1E293B] dark:bg-[#0B1120]/60">
         <div class="grid grid-cols-2 gap-2">
           <button id="export-json-btn" class="py-2 px-3 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-white border-slate-200 text-slate-700 hover:bg-slate-100 dark:bg-[#1E293B] dark:border-[#334155] dark:text-[#CBD5E1] dark:hover:bg-[#334155]">
@@ -90,10 +90,14 @@
           </button>
           <input id="import-json-input" type="file" accept=".json" class="hidden" />
         </div>
-        <button id="restore-sample-btn" class="w-full py-1.5 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-slate-500 hover:text-teal-600 dark:text-slate-400 dark:hover:text-teal-400">
+        <button id="reload-repo-btn" title="Pull latest data.json from repository" class="w-full py-1.5 px-3 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-white border-slate-200 text-teal-700 hover:bg-teal-50 dark:bg-[#1E293B] dark:border-[#334155] dark:text-teal-300 dark:hover:bg-[#334155]">
+          <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+          Reload from Repo (data.json)
+        </button>
+        <!--<button id="restore-sample-btn" class="w-full py-1.5 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-slate-500 hover:text-teal-600 dark:text-slate-400 dark:hover:text-teal-400">
           <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
           Load 100% Completed Sample Project
-        </button>
+        </button>-->
       </div>
     </aside>
 
@@ -268,11 +272,12 @@
 
     /**
      * =========================================================================
-     * APPLICATION STATE & PERSISTENCE
+     * APPLICATION STATE & PERSISTENCE (data.json + localStorage)
      * =========================================================================
      */
     const STORAGE_KEY = 'ux_case_studio_standalone_v1';
     const THEME_KEY = 'ux_case_studio_standalone_theme';
+    const REPO_DATA_URL = './data.json';
 
     let state = {
       projects: [],
@@ -286,20 +291,52 @@
       caseStudyTab: 'presentation' // 'presentation' | 'markdown'
     };
 
-    function loadState() {
+    function applyLoadedProjects(projectsList) {
+      if (!Array.isArray(projectsList) || projectsList.length === 0) return false;
+      state.projects = projectsList;
+      if (!state.projects.some(p => p.id === state.selectedProjectId)) {
+        state.selectedProjectId = state.projects[0].id;
+      }
+      return true;
+    }
+
+    async function fetchRepoDataJson() {
+      try {
+        const res = await fetch(`${REPO_DATA_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return null;
+        const json = await res.json();
+        if (Array.isArray(json)) return json;
+        if (json && Array.isArray(json.projects)) return json.projects;
+        return null;
+      } catch (err) {
+        console.info('No remote data.json loaded:', err);
+        return null;
+      }
+    }
+
+    async function loadInitialState() {
       try {
         const savedTheme = localStorage.getItem(THEME_KEY);
         state.isDark = savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+      } catch (e) {}
+
+      // 1. Primary source when hosted on GitHub Pages: ./data.json
+      const repoProjects = await fetchRepoDataJson();
+      if (repoProjects && applyLoadedProjects(repoProjects)) {
+        saveProjects();
+        return;
+      }
+
+      // 2. Fallback: Browser localStorage
+      try {
         const savedProjects = localStorage.getItem(STORAGE_KEY);
         if (savedProjects) {
           const parsed = JSON.parse(savedProjects);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            state.projects = parsed;
-            state.selectedProjectId = parsed[0].id;
-            return;
-          }
+          if (applyLoadedProjects(parsed)) return;
         }
       } catch (e) {}
+
+      // 3. Final fallback: Sample project
       state.projects = [JSON.parse(JSON.stringify(SAMPLE_PROJECT))];
       state.selectedProjectId = SAMPLE_PROJECT.id;
     }
@@ -1114,6 +1151,16 @@
       };
       r.readAsText(file);
     });
+    document.getElementById('reload-repo-btn').addEventListener('click', async () => {
+      const repoProjects = await fetchRepoDataJson();
+      if (repoProjects && applyLoadedProjects(repoProjects)) {
+        saveProjects();
+        renderAll();
+        showToast('Reloaded latest data.json from repository');
+      } else {
+        showToast('No data.json found in repository yet');
+      }
+    });
     document.getElementById('restore-sample-btn').addEventListener('click', () => {
       const idx = state.projects.findIndex(p => p.id === SAMPLE_PROJECT.id);
       const copy = JSON.parse(JSON.stringify(SAMPLE_PROJECT));
@@ -1143,8 +1190,8 @@
     });
 
     // Initialize App
-    window.onload = () => {
-      loadState();
+    window.onload = async () => {
+      await loadInitialState();
       renderAll();
     };
   </script>
