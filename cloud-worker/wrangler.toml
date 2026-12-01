@@ -1,0 +1,13 @@
+name = "ux-case-studio-data"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "UX_DATA_DB"
+database_name = "ux-case-studio"
+database_id = "REPLACE_WITH_DATABASE_ID"
+
+[vars]
+# Set this to the exact GitHub Pages origin, for example:
+# ALLOWED_ORIGIN = "https://your-user.github.io"
+ALLOWED_ORIGIN = "*"

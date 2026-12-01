@@ -51,7 +51,7 @@
             </div>
             <div>
               <h1 class="font-bold text-base tracking-tight leading-tight text-slate-900 dark:text-[#F8FAFC]">UX Case Studio</h1>
-              <p class="text-xs text-slate-500 dark:text-slate-400">GitHub Pages + data.json Sync</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Local-first + Cloud Sync</p>
             </div>
           </div>
 
@@ -90,9 +90,13 @@
           </button>
           <input id="import-json-input" type="file" accept=".json" class="hidden" />
         </div>
-        <button id="reload-repo-btn" title="Pull latest data.json from repository" class="w-full py-1.5 px-3 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-white border-slate-200 text-teal-700 hover:bg-teal-50 dark:bg-[#1E293B] dark:border-[#334155] dark:text-teal-300 dark:hover:bg-[#334155]">
+        <button id="cloud-settings-btn" class="w-full py-1.5 px-3 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-white border-slate-200 text-teal-700 hover:bg-teal-50 dark:bg-[#1E293B] dark:border-[#334155] dark:text-teal-300 dark:hover:bg-[#334155]">
+          <i data-lucide="cloud" class="w-3 h-3"></i>
+          <span id="cloud-settings-label">Connect Cloud Storage</span>
+        </button>
+        <button id="reload-repo-btn" title="Reload from cloud storage, or data.json when cloud sync is not configured" class="w-full py-1.5 px-3 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-white border-slate-200 text-teal-700 hover:bg-teal-50 dark:bg-[#1E293B] dark:border-[#334155] dark:text-teal-300 dark:hover:bg-[#334155]">
           <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-          Reload from Repo (data.json)
+          Reload Cloud / Repo
         </button>
         <button id="restore-sample-btn" class="w-full py-1.5 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-slate-500 hover:text-teal-600 dark:text-slate-400 dark:hover:text-teal-400">
           <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
@@ -272,12 +276,21 @@
 
     /**
      * =========================================================================
-     * APPLICATION STATE & PERSISTENCE (data.json + localStorage)
+     * APPLICATION STATE & PERSISTENCE (Cloudflare D1 + localStorage + data.json)
      * =========================================================================
      */
     const STORAGE_KEY = 'ux_case_studio_standalone_v1';
     const THEME_KEY = 'ux_case_studio_standalone_theme';
+    const CLOUD_CONFIG_KEY = 'ux_case_studio_cloud_sync_v1';
     const REPO_DATA_URL = './data.json';
+    let cloudRevision = null;
+    let cloudReady = false;
+    let cloudConflict = false;
+    let cloudSaveTimer = null;
+    let cloudSaving = false;
+    let cloudSaveQueued = false;
+    let hasSavedLocalProjects = false;
+    let projectChangeVersion = 0;
 
     let state = {
       projects: [],
@@ -314,6 +327,198 @@
       }
     }
 
+    function getCloudConfig() {
+      try {
+        const config = JSON.parse(localStorage.getItem(CLOUD_CONFIG_KEY) || 'null');
+        return config && typeof config.url === 'string' && typeof config.token === 'string' ? config : null;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function updateCloudSettingsLabel() {
+      const label = document.getElementById('cloud-settings-label');
+      if (label) label.textContent = getCloudConfig() ? 'Cloud Storage Settings' : 'Connect Cloud Storage';
+    }
+
+    function showCloudSettings() {
+      const config = getCloudConfig();
+      const modal = document.getElementById('modal-root');
+      modal.innerHTML = `
+        <section role="dialog" aria-modal="true" aria-labelledby="cloud-settings-title" class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-[#111827]">
+          <h2 id="cloud-settings-title" class="text-lg font-bold text-slate-900 dark:text-white">Cloud storage settings</h2>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Connect a private Cloudflare D1 database. Your Worker URL and sync token stay in this browser; edits continue saving locally as well.</p>
+          <label for="cloud-api-url" class="mt-5 block text-xs font-semibold text-slate-700 dark:text-slate-200">Worker API URL</label>
+          <input id="cloud-api-url" type="url" autocomplete="url" placeholder="https://your-worker.workers.dev/api/data" value="${escapeHTML(config?.url || '')}" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
+          <label for="cloud-api-token" class="mt-4 block text-xs font-semibold text-slate-700 dark:text-slate-200">Sync token</label>
+          <input id="cloud-api-token" type="password" autocomplete="new-password" placeholder="The token configured on your Worker" value="${escapeHTML(config?.token || '')}" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
+          <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Anyone with this token can access the stored projects. Do not share it. Use Backup JSON for an independent copy.</p>
+          <div class="mt-5 flex flex-wrap justify-end gap-2">
+            ${config ? '<button id="cloud-disconnect-btn" class="rounded-lg px-3 py-2 text-sm text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">Disconnect</button>' : ''}
+            <button id="cloud-cancel-btn" class="rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600">Cancel</button>
+            <button id="cloud-save-settings-btn" class="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-500">Save &amp; connect</button>
+          </div>
+        </section>`;
+      modal.classList.remove('hidden');
+
+      const close = () => {
+        modal.classList.add('hidden');
+        modal.innerHTML = '';
+      };
+      document.getElementById('cloud-cancel-btn').addEventListener('click', close);
+      document.getElementById('cloud-save-settings-btn').addEventListener('click', () => {
+        const urlInput = document.getElementById('cloud-api-url');
+        const token = document.getElementById('cloud-api-token').value.trim();
+        try {
+          const apiUrl = new URL(urlInput.value.trim());
+          if (apiUrl.protocol !== 'https:' && !(apiUrl.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(apiUrl.hostname))) {
+            throw new Error('Use an HTTPS Worker URL.');
+          }
+          if (apiUrl.pathname.replace(/\/+$/, '') !== '/api/data' ||
+              apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash) {
+            throw new Error('Enter the Worker URL ending exactly in /api/data, without query parameters.');
+          }
+          if (!token) throw new Error('Enter the sync token configured on your Worker.');
+          localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify({ url: apiUrl.toString().replace(/\/+$/, ''), token }));
+          clearTimeout(cloudSaveTimer);
+          cloudRevision = null;
+          cloudReady = false;
+          cloudConflict = false;
+          updateCloudSettingsLabel();
+          close();
+          syncFromCloud(true);
+        } catch (err) {
+          showToast(err.message || 'Could not save cloud settings');
+        }
+      });
+      const disconnectButton = document.getElementById('cloud-disconnect-btn');
+      if (disconnectButton) {
+        disconnectButton.addEventListener('click', () => {
+          clearTimeout(cloudSaveTimer);
+          localStorage.removeItem(CLOUD_CONFIG_KEY);
+          cloudRevision = null;
+          cloudReady = false;
+          cloudConflict = false;
+          updateCloudSettingsLabel();
+          close();
+          showToast('Cloud sync disconnected; local data is unchanged');
+        });
+      }
+      document.getElementById('cloud-api-url').focus();
+    }
+
+    async function requestCloudData(method, payload) {
+      const config = getCloudConfig();
+      if (!config) throw new Error('Cloud storage is not configured.');
+      const response = await fetch(config.url, {
+        method,
+        headers: {
+          'Authorization': `Bearer ${config.token}`,
+          ...(payload ? { 'Content-Type': 'application/json' } : {})
+        },
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
+        cache: 'no-store'
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(result.error || `Cloud request failed (${response.status}).`);
+        error.status = response.status;
+        error.result = result;
+        throw error;
+      }
+      return result;
+    }
+
+    async function syncFromCloud(showFeedback = false) {
+      cloudReady = false;
+      const versionAtStart = projectChangeVersion;
+      try {
+        const remote = await requestCloudData('GET');
+        if (Array.isArray(remote.projects) && remote.projects.length) {
+          cloudRevision = remote.revision;
+          cloudConflict = false;
+          cloudReady = true;
+          if (projectChangeVersion !== versionAtStart) {
+            await flushCloudSave();
+            return !cloudConflict;
+          }
+          applyLoadedProjects(remote.projects);
+          saveProjects(false);
+          renderAll();
+          if (showFeedback) showToast('Loaded latest projects from cloud storage');
+          return true;
+        }
+
+        cloudRevision = null;
+        cloudConflict = false;
+        if (!hasSavedLocalProjects && projectChangeVersion === versionAtStart) {
+          const repoProjects = await fetchRepoDataJson();
+          if (repoProjects && projectChangeVersion === versionAtStart) applyLoadedProjects(repoProjects);
+        }
+        saveProjects(false);
+        cloudReady = true;
+        const initialized = await flushCloudSave();
+        if (!initialized && cloudConflict) {
+          const latest = await requestCloudData('GET');
+          if (Array.isArray(latest.projects) && latest.projects.length) {
+            cloudRevision = latest.revision;
+            cloudConflict = false;
+            applyLoadedProjects(latest.projects);
+            saveProjects(false);
+            renderAll();
+            cloudReady = true;
+            if (showFeedback) showToast('Loaded cloud data created in another browser');
+            return true;
+          }
+        }
+        if (showFeedback && initialized && !cloudConflict) showToast('Cloud storage initialized with this workspace');
+        return !cloudConflict;
+      } catch (err) {
+        console.error('Cloud sync failed:', err);
+        if (showFeedback || !cloudReady) {
+          showToast(`Cloud sync failed; local data is safe. ${err.message}`);
+        }
+        return false;
+      }
+    }
+
+    async function flushCloudSave() {
+      if (!cloudReady || cloudConflict) return false;
+      if (cloudSaving) {
+        cloudSaveQueued = true;
+        return true;
+      }
+      cloudSaving = true;
+      let success = true;
+      do {
+        cloudSaveQueued = false;
+        try {
+          const result = await requestCloudData('PUT', {
+            projects: state.projects,
+            expectedRevision: cloudRevision
+          });
+          cloudRevision = result.revision;
+        } catch (err) {
+          success = false;
+          if (err.status === 409) {
+            cloudConflict = true;
+            showToast('Cloud data changed elsewhere. Reload cloud data before continuing to sync.');
+          } else {
+            console.error('Cloud autosave failed:', err);
+            showToast(`Cloud autosave failed; local data is safe. ${err.message}`);
+          }
+        }
+      } while (cloudSaveQueued && success && !cloudConflict);
+      cloudSaving = false;
+      return success;
+    }
+
+    function scheduleCloudSave() {
+      if (!getCloudConfig() || !cloudReady || cloudConflict) return;
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(flushCloudSave, 700);
+    }
+
     function loadLocalOrSampleState() {
       try {
         const savedTheme = localStorage.getItem(THEME_KEY);
@@ -324,17 +529,19 @@
         const savedProjects = localStorage.getItem(STORAGE_KEY);
         if (savedProjects) {
           const parsed = JSON.parse(savedProjects);
-          if (applyLoadedProjects(parsed)) return;
+          if (applyLoadedProjects(parsed)) return true;
         }
       } catch (e) {}
 
       state.projects = [JSON.parse(JSON.stringify(SAMPLE_PROJECT))];
       state.selectedProjectId = SAMPLE_PROJECT.id;
+      return false;
     }
 
     async function syncFromRepoDataJson(showFeedback = false) {
+      const versionAtStart = projectChangeVersion;
       const repoProjects = await fetchRepoDataJson();
-      if (repoProjects && applyLoadedProjects(repoProjects)) {
+      if (repoProjects && (showFeedback || versionAtStart === projectChangeVersion) && applyLoadedProjects(repoProjects)) {
         saveProjects();
         renderAll();
         if (showFeedback) showToast('Loaded latest data.json from repository');
@@ -344,10 +551,14 @@
       return false;
     }
 
-    function saveProjects() {
+    function saveProjects(syncCloud = true) {
+      if (syncCloud) projectChangeVersion++;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state.projects));
-      } catch (e) {}
+      } catch (err) {
+        showToast('Could not save projects to this browser');
+      }
+      if (syncCloud) scheduleCloudSave();
     }
 
     function applyTheme() {
@@ -1127,6 +1338,7 @@
     // Event Listeners
     document.getElementById('theme-toggle-btn').addEventListener('click', () => { state.isDark = !state.isDark; renderAll(); });
     document.getElementById('open-new-project-btn').addEventListener('click', () => openProjectModal('create'));
+    document.getElementById('cloud-settings-btn').addEventListener('click', showCloudSettings);
     document.getElementById('export-json-btn').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state.projects, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
@@ -1155,7 +1367,8 @@
       r.readAsText(file);
     });
     document.getElementById('reload-repo-btn').addEventListener('click', () => {
-      syncFromRepoDataJson(true);
+      if (getCloudConfig()) syncFromCloud(true);
+      else syncFromRepoDataJson(true);
     });
     document.getElementById('restore-sample-btn').addEventListener('click', () => {
       const idx = state.projects.findIndex(p => p.id === SAMPLE_PROJECT.id);
@@ -1187,9 +1400,11 @@
 
     // Initialize App: Render immediately from local/sample, then automatically load ./data.json
     function startApp() {
-      loadLocalOrSampleState();
+      hasSavedLocalProjects = loadLocalOrSampleState();
+      updateCloudSettingsLabel();
       renderAll();
-      syncFromRepoDataJson(false);
+      if (getCloudConfig()) syncFromCloud(false);
+      else if (!hasSavedLocalProjects) syncFromRepoDataJson(false);
     }
 
     if (document.readyState === 'loading') {
